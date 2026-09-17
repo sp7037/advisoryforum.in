@@ -16,7 +16,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     exit;
 }
 
-$security = new FormSecurity($config);
+$security = new FormSecurity($config, 'contact');
 $security->assertPost();
 $security->assertOrigin();
 $security->assertPayloadSize();

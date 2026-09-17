@@ -6,12 +6,21 @@ namespace AdvisoryForum;
 
 final class FormSecurity
 {
-    private array $config;
+    /** Safe production defaults — always accepted even if config omits allowed_origins. */
+    private const DEFAULT_ALLOWED_ORIGINS = [
+        'https://advisoryforum.in',
+        'https://www.advisoryforum.in',
+    ];
 
-    public function __construct(array $config)
+    private array $config;
+    private string $endpoint;
+
+    public function __construct(array $config, string $endpoint = 'unknown')
     {
+        $this->endpoint = $endpoint;
         $this->config = $config;
-        $storage = $config['storage_path'] ?? sys_get_temp_dir() . '/advisoryforum';
+
+        $storage = $config['storage_path'] ?? (dirname(__DIR__) . DIRECTORY_SEPARATOR . 'storage');
         if (!is_dir($storage)) {
             @mkdir($storage, 0700, true);
         }
@@ -21,24 +30,52 @@ final class FormSecurity
         }
         $this->config['storage_path'] = $storage;
         $this->config['rate_dir'] = $rateDir;
+        $this->config['allowed_origins'] = $this->resolveAllowedOrigins($config['allowed_origins'] ?? null);
+    }
+
+    /** @return list<string> */
+    public function allowedOrigins(): array
+    {
+        return $this->config['allowed_origins'];
+    }
+
+    /** @param mixed $configured */
+    private function resolveAllowedOrigins($configured): array
+    {
+        $origins = self::DEFAULT_ALLOWED_ORIGINS;
+        if (is_array($configured)) {
+            foreach ($configured as $item) {
+                $item = rtrim(trim((string) $item), '/');
+                if ($item !== '' && !in_array($item, $origins, true)) {
+                    $origins[] = $item;
+                }
+            }
+        }
+        return $origins;
+    }
+
+    private function reject(string $publicMessage, int $status, string $reasonCode): void
+    {
+        SecurityLog::rejection($this->config, $this->endpoint, $reasonCode, $status);
+        Response::error($publicMessage, $status, $reasonCode);
     }
 
     public function assertPost(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-            Response::error('Method not allowed.', 405, 'method');
+            $this->reject('Method not allowed.', 405, 'METHOD_NOT_ALLOWED');
         }
     }
 
     public function assertOrigin(): void
     {
-        $allowed = $this->config['allowed_origins'] ?? [];
-        $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        $allowed = $this->config['allowed_origins'];
+        $origin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
+        $referer = trim((string) ($_SERVER['HTTP_REFERER'] ?? ''));
 
         if ($origin !== '') {
             if (!$this->originAllowed($origin, $allowed)) {
-                Response::error('Request rejected.', 403, 'origin');
+                $this->reject('Request rejected.', 403, 'ORIGIN_REJECTED');
             }
             return;
         }
@@ -46,18 +83,18 @@ final class FormSecurity
         if ($referer !== '') {
             $parts = parse_url($referer);
             if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
-                Response::error('Request rejected.', 403, 'origin');
+                $this->reject('Request rejected.', 403, 'ORIGIN_REJECTED');
             }
             $refOrigin = $parts['scheme'] . '://' . $parts['host']
                 . (isset($parts['port']) ? ':' . $parts['port'] : '');
             if (!$this->originAllowed($refOrigin, $allowed)) {
-                Response::error('Request rejected.', 403, 'origin');
+                $this->reject('Request rejected.', 403, 'ORIGIN_REJECTED');
             }
             return;
         }
 
         // Same-origin form posts from some browsers may omit Origin; require Referer or Origin.
-        Response::error('Request rejected.', 403, 'origin');
+        $this->reject('Request rejected.', 403, 'ORIGIN_REJECTED');
     }
 
     private function originAllowed(string $origin, array $allowed): bool
@@ -75,7 +112,7 @@ final class FormSecurity
     {
         $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($len > $maxBytes) {
-            Response::error('Submission too large.', 413, 'size');
+            $this->reject('Submission too large.', 413, 'PAYLOAD_TOO_LARGE');
         }
     }
 
@@ -86,11 +123,11 @@ final class FormSecurity
         if (stripos($contentType, 'application/json') !== false) {
             $raw = file_get_contents('php://input');
             if ($raw === false || $raw === '') {
-                Response::error('Empty request.', 400, 'payload');
+                $this->reject('Empty request.', 400, 'EMPTY_BODY');
             }
             $data = json_decode($raw, true);
             if (!is_array($data)) {
-                Response::error('Invalid request.', 400, 'payload');
+                $this->reject('Invalid request.', 400, 'INVALID_JSON');
             }
             return $data;
         }
@@ -102,6 +139,7 @@ final class FormSecurity
     {
         $hp = trim((string) ($data['website'] ?? $data['hp_field'] ?? ''));
         if ($hp !== '') {
+            SecurityLog::rejection($this->config, $this->endpoint, 'HONEYPOT_TRIGGERED', 200);
             // Silent success-shaped rejection for bots
             Response::success(
                 ['reference' => $this->fakeReference()],
@@ -113,12 +151,28 @@ final class FormSecurity
     public function checkTiming(array $data): void
     {
         $started = (int) ($data['form_started_at'] ?? 0);
+        // Frontend sends Unix seconds (Math.floor(Date.now() / 1000)).
         $min = (int) ($this->config['min_submit_seconds'] ?? 4);
-        if ($started <= 0 || (time() - $started) < $min) {
-            Response::error('Please take a moment to complete the form and try again.', 429, 'timing');
+        $maxAge = (int) ($this->config['max_form_age_seconds'] ?? 86400);
+        if ($maxAge < 3600) {
+            $maxAge = 86400;
         }
-        if ((time() - $started) > 86400) {
-            Response::error('This form session expired. Please refresh the page and try again.', 400, 'timing');
+
+        if ($started <= 0) {
+            $this->reject('Please take a moment to complete the form and try again.', 429, 'FORM_TOO_FAST');
+        }
+
+        // Reject millisecond timestamps accidentally sent as-is (year ~50,000+).
+        if ($started > 100000000000) {
+            $this->reject('Please refresh the page and try again.', 400, 'FORM_EXPIRED');
+        }
+
+        $age = time() - $started;
+        if ($age < $min) {
+            $this->reject('Please take a moment to complete the form and try again.', 429, 'FORM_TOO_FAST');
+        }
+        if ($age > $maxAge) {
+            $this->reject('This form session expired. Please refresh the page and try again.', 400, 'FORM_EXPIRED');
         }
     }
 
@@ -126,28 +180,60 @@ final class FormSecurity
     {
         $max = (int) ($this->config['rate_limit_max'] ?? 5);
         $window = (int) ($this->config['rate_limit_window_seconds'] ?? 3600);
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        if ($max < 1) {
+            $max = 5;
+        }
+        if ($window < 1) {
+            $window = 3600;
+        }
+
+        // Use REMOTE_ADDR only — do not trust client-controlled forwarding headers.
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
         $key = hash('sha256', $bucket . '|' . $ip);
         $file = $this->config['rate_dir'] . DIRECTORY_SEPARATOR . $key . '.json';
 
         $now = time();
         $entries = [];
-        if (is_file($file)) {
-            $decoded = json_decode((string) file_get_contents($file), true);
-            if (is_array($decoded)) {
-                $entries = array_values(array_filter(
-                    $decoded,
-                    static fn ($t) => is_int($t) && ($now - $t) < $window
-                ));
+        $fh = @fopen($file, 'c+');
+        if ($fh === false) {
+            // If storage is not writable, fail open for availability but log.
+            SecurityLog::rejection($this->config, $this->endpoint, 'RATE_STORE_UNAVAILABLE', 503);
+            return;
+        }
+
+        $limited = false;
+        try {
+            if (!flock($fh, LOCK_EX)) {
+                return;
             }
+            $raw = stream_get_contents($fh);
+            if (is_string($raw) && $raw !== '') {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    $entries = array_values(array_filter(
+                        $decoded,
+                        static fn ($t) => is_int($t) && ($now - $t) < $window
+                    ));
+                }
+            }
+
+            if (count($entries) >= $max) {
+                $limited = true;
+            } else {
+                $entries[] = $now;
+                ftruncate($fh, 0);
+                rewind($fh);
+                fwrite($fh, (string) json_encode($entries));
+                fflush($fh);
+            }
+            flock($fh, LOCK_UN);
+        } finally {
+            fclose($fh);
         }
 
-        if (count($entries) >= $max) {
-            Response::error('Too many submissions. Please try again later.', 429, 'rate');
+        if ($limited) {
+            $this->reject('Too many submissions. Please try again later.', 429, 'RATE_LIMITED');
         }
-
-        $entries[] = $now;
-        file_put_contents($file, json_encode($entries), LOCK_EX);
     }
 
     public function cleanText(string $value, int $maxLen): string
@@ -164,11 +250,10 @@ final class FormSecurity
     public function assertNoHeaderInjection(string $value, bool $allowNewlines = false): void
     {
         if (!$allowNewlines && preg_match('/[\r\n]/', $value)) {
-            Response::error('Invalid input.', 400, 'header');
+            $this->reject('Invalid input.', 400, 'HEADER_INJECTION');
         }
-        // Reject header-injection patterns even inside multi-line bodies
         if (preg_match('/(?mi)^(to|cc|bcc|content-type|mime-version|reply-to)\s*:/m', $value)) {
-            Response::error('Invalid input.', 400, 'header');
+            $this->reject('Invalid input.', 400, 'HEADER_INJECTION');
         }
     }
 
@@ -177,7 +262,7 @@ final class FormSecurity
         $email = $this->cleanText($email, 200);
         $this->assertNoHeaderInjection($email, false);
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Response::error('Please provide a valid email address.', 422, 'email');
+            $this->reject('Please provide a valid email address.', 422, 'INVALID_EMAIL');
         }
         return $email;
     }
@@ -187,7 +272,7 @@ final class FormSecurity
         $value = $this->cleanText($value, $max);
         $this->assertNoHeaderInjection($value, $allowNewlines);
         if (mb_strlen($value) < $min) {
-            Response::error($label . ' is required.', 422, 'required');
+            $this->reject($label . ' is required.', 422, 'REQUIRED_FIELD');
         }
         return $value;
     }
@@ -203,7 +288,7 @@ final class FormSecurity
     {
         $value = $this->cleanText($value, 200);
         if (!in_array($value, $allowed, true)) {
-            Response::error('Please select a valid ' . $label . '.', 422, 'list');
+            $this->reject('Please select a valid ' . $label . '.', 422, 'INVALID_CHOICE');
         }
         return $value;
     }
@@ -212,7 +297,7 @@ final class FormSecurity
     {
         $ok = $flag === true || $flag === 1 || $flag === '1' || $flag === 'true' || $flag === 'on';
         if (!$ok) {
-            Response::error($message, 422, 'confirm');
+            $this->reject($message, 422, 'CONFIRMATION_REQUIRED');
         }
     }
 

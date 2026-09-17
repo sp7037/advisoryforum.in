@@ -102,7 +102,7 @@ final class Mailer
             $mail->send();
         } catch (MailException $e) {
             error_log('AdvisoryForum mail desk failure: ' . $e->getMessage());
-            Response::error('Unable to send your message at this time. Please try again later.', 502, 'mail');
+            Response::error('Unable to send your message at this time. Please try again later.', 502, 'MAIL_FAILURE');
         }
     }
 

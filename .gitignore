@@ -17,6 +17,7 @@ yarn-error.log*
 pnpm-debug.log*
 server/storage/*.log
 server/storage/rate-limit/
+server/storage/security-log/
 
 # Environment / secrets — NEVER commit real SMTP credentials
 .env
@@ -40,3 +41,6 @@ Desktop.ini
 *.tmp
 *.temp
 .cache/
+
+# Deployment ZIP packages (local only — do not commit)
+deployment-packages/

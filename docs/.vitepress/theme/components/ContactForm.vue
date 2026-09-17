@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { submitFormJson } from '../lib/formSubmit'
 
 const enquiryTypes = [
   'General Enquiry',
@@ -60,18 +61,17 @@ async function onSubmit() {
   }
   submitting.value = true
   try {
-    const res = await fetch(apiUrl.value, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(form)
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok || !data.ok) {
-      errorMsg.value = data.message || 'Unable to send your message. Please try again later.'
+    const result = await submitFormJson(
+      apiUrl.value,
+      { ...form },
+      'Unable to send your message. Please try again later.'
+    )
+    if (!result.ok) {
+      errorMsg.value = result.message
       return
     }
-    successMsg.value = data.message
-    reference.value = data.reference || ''
+    successMsg.value = result.message
+    reference.value = result.data.reference || ''
     form.full_name = ''
     form.email = ''
     form.mobile = ''
@@ -80,6 +80,7 @@ async function onSubmit() {
     form.enquiry_type = ''
     form.message = ''
     form.confirm_accuracy = false
+    form.website = ''
     form.form_started_at = Math.floor(Date.now() / 1000)
   } catch {
     errorMsg.value = 'Unable to reach the server. Please try again later or email secretary@advisoryforum.in.'
@@ -92,7 +93,7 @@ async function onSubmit() {
 <template>
   <form class="af-form" novalidate @submit.prevent="onSubmit" aria-describedby="contact-privacy">
     <div class="af-hp" aria-hidden="true">
-      <label>Website<input v-model="form.website" type="text" tabindex="-1" autocomplete="off" /></label>
+      <label>Website<input v-model="form.website" type="text" name="website" tabindex="-1" autocomplete="off" /></label>
     </div>
 
     <div class="af-form-grid">
@@ -120,7 +121,7 @@ async function onSubmit() {
 
       <div class="af-field">
         <label for="contact-state">State</label>
-        <input id="contact-state" v-model="form.state" type="text" name="state" maxlength="100" />
+        <input id="contact-state" v-model="form.state" type="text" name="state" maxlength="100" placeholder="Enter State / Union Territory" autocomplete="address-level1" />
       </div>
 
       <div class="af-field">

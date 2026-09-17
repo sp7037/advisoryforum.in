@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { submitFormJson } from '../lib/formSubmit'
 
 const regulators = [
   'Indian Nursing Council (INC)',
@@ -113,18 +114,17 @@ async function onSubmit() {
   }
   submitting.value = true
   try {
-    const res = await fetch(apiUrl.value, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(form)
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok || !data.ok) {
-      errorMsg.value = data.message || 'Unable to submit your information. Please try again later.'
+    const result = await submitFormJson(
+      apiUrl.value,
+      { ...form },
+      'Unable to submit your information. Please try again later.'
+    )
+    if (!result.ok) {
+      errorMsg.value = result.message
       return
     }
-    successMsg.value = data.message
-    reference.value = data.reference || ''
+    successMsg.value = result.message
+    reference.value = result.data.reference || ''
     form.name = ''
     form.email = ''
     form.mobile = ''
@@ -146,6 +146,7 @@ async function onSubmit() {
     form.confirm_accuracy = false
     form.confirm_lawful = false
     form.confirm_no_guarantee = false
+    form.website = ''
     form.form_started_at = Math.floor(Date.now() / 1000)
   } catch {
     errorMsg.value = 'Unable to reach the server. Please try again later or email secretary@advisoryforum.in.'
@@ -194,7 +195,7 @@ async function onSubmit() {
         </div>
         <div class="af-field">
           <label for="c-state">State <span aria-hidden="true">*</span></label>
-          <input id="c-state" v-model="form.state" type="text" required maxlength="100" :aria-invalid="!!fieldErrors.state" />
+          <input id="c-state" v-model="form.state" type="text" required maxlength="100" placeholder="Enter State / Union Territory" autocomplete="address-level1" :aria-invalid="!!fieldErrors.state" />
           <p v-if="fieldErrors.state" class="af-field-error" role="alert">{{ fieldErrors.state }}</p>
         </div>
         <div class="af-field">

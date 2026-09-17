@@ -31,7 +31,9 @@ return [
     'public_email' => 'secretary@advisoryforum.in',
     'public_contact_email' => 'secretary@advisoryforum.in', // alias of public_email
 
-    // Allowed browser origins for form POSTs
+    // Allowed browser origins for form POSTs.
+    // Production always also accepts https://advisoryforum.in and https://www.advisoryforum.in
+    // even if this key is omitted from the private production config.
     'allowed_origins' => [
         'https://advisoryforum.in',
         'https://www.advisoryforum.in',
@@ -45,9 +47,12 @@ return [
     'rate_limit_max' => 5,
     'rate_limit_window_seconds' => 3600,
 
-    // Minimum seconds between form open/render timestamp and submit
+    // Minimum seconds between form open/render timestamp and submit (Unix seconds)
     'min_submit_seconds' => 4,
 
-    // Storage for rate-limit buckets (keep outside public_html when possible)
+    // Maximum age of form_started_at before the visitor must refresh
+    'max_form_age_seconds' => 86400,
+
+    // Storage for rate-limit + security-log (keep outside public_html when possible)
     'storage_path' => __DIR__ . '/../storage',
 ];
