@@ -3,7 +3,7 @@
 This project has **two** deployable parts:
 
 1. **Static website** (VitePress build)
-2. **PHP form API** (PHPMailer / Gmail SMTP)
+2. **PHP form API** (PHPMailer → domain mailbox SMTP)
 
 Do **not** deploy from this workspace automatically. Do **not** change DNS from this guide.
 
@@ -80,7 +80,7 @@ Edit each wrapper so `AF_SERVER_ROOT` points at the private server directory and
 Upload outside `public_html`, for example:
 
 ```text
-/home/ACCOUNT/private/advisoryforum-server/
+/home/CPANEL_USERNAME/private/advisoryforum-server/
   api/contact.php
   api/concern.php
   src/
@@ -116,7 +116,7 @@ If the host has no Composer, upload the prepared `vendor/` directory with the pr
 Preferred production path:
 
 ```text
-/home/ACCOUNT/private/advisoryforum-config.php
+/home/CPANEL_USERNAME/private/advisoryforum-config.php
 ```
 
 Create it from `server/config/config.example.php` (placeholders only in the repo).
@@ -124,23 +124,27 @@ Create it from `server/config/config.example.php` (placeholders only in the repo
 Set:
 
 ```text
-AF_CONFIG_PATH=/home/ACCOUNT/private/advisoryforum-config.php
+AF_CONFIG_PATH=/home/CPANEL_USERNAME/private/advisoryforum-config.php
 ```
 
-### SMTP sender safety
+### Website SMTP (production)
 
-Initial / default envelope:
-
-| Header | Value |
+| Setting | Value |
 | --- | --- |
-| From | Indian Advisory Forum \<secy.advisory@gmail.com\> |
-| To (desk) | secretary@advisoryforum.in |
+| SMTP host | `mail.advisoryforum.in` |
+| SMTP user | `secretary@advisoryforum.in` |
+| From | Indian Advisory Forum \<secretary@advisoryforum.in\> |
+| To (desk) | `secretary@advisoryforum.in` |
 | Reply-To (desk mail) | visitor email |
-| Reply-To (acknowledgement) | secretary@advisoryforum.in |
+| Reply-To (acknowledgement) | `secretary@advisoryforum.in` |
+| SMTP port | **from cPanel Connect Devices** |
+| SMTP encryption | **from cPanel Connect Devices** (`tls` or `ssl`) |
 
-Do **not** set SMTP From to `secretary@advisoryforum.in` until that address is configured and verified as an authorised Gmail Send-As identity. After Send-As is verified, `from_email` in private config may later be changed.
+Open: **cPanel → Email Accounts → secretary@advisoryforum.in → Connect Devices** and copy the exact outgoing server port and security/encryption values into private config. Do not guess.
 
-Public site continues to display only `secretary@advisoryforum.in`.
+### Gmail (optional admin only)
+
+Gmail (`secy.advisory@gmail.com` / Send-As) may remain an optional administrative reading interface. It is **not** the website form SMTP transport.
 
 ---
 
@@ -148,7 +152,7 @@ Public site continues to display only `secretary@advisoryforum.in`.
 
 1. Start Apache (+ PHP) in XAMPP.
 2. From `server/`: `composer install --no-dev --optimize-autoloader`
-3. Copy `config.example.php` → `config.php` and set `smtp_password` locally only.
+3. Copy `config.example.php` → `config.php`; set mailbox password, port, and encryption locally only.
 4. Confirm PHP endpoints, e.g. `http://127.0.0.1/advisoryforum.in/server/api/contact.php`
 5. From project root: `npm run dev` (VitePress on port 5173 proxies `/api` → XAMPP).
 
@@ -170,7 +174,7 @@ Then one controlled form submission using non-sensitive test data only.
 
 Confirm:
 
-- desk email received at `secretary@advisoryforum.in` (via mail routing as configured)
+- desk email received at `secretary@advisoryforum.in`
 - acknowledgement received at the test address
 - reference ID shown on success
 

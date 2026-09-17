@@ -106,7 +106,7 @@ $out = runCase(<<<PHP
 <?php
 require '$autoload';
 use AdvisoryForum\\Mailer;
-new Mailer(['smtp_password'=>'CHANGE_ME','smtp_host'=>'smtp.gmail.com','smtp_port'=>587,'smtp_username'=>'x','from_email'=>'x','from_name'=>'x','recipient_email'=>'y']);
+new Mailer(['smtp_password'=>'CHANGE_ME','smtp_host'=>'mail.advisoryforum.in','smtp_port'=>0,'smtp_encryption'=>'SET_FROM_CPANEL','smtp_username'=>'secretary@advisoryforum.in','from_email'=>'secretary@advisoryforum.in','from_name'=>'x','recipient_email'=>'y']);
 echo "UNEXPECTED_OK";
 PHP);
 expect(str_contains($out, 'not configured') || str_contains($out, '"ok":false'), 'CHANGE_ME password refused before send');

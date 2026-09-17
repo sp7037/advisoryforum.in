@@ -59,7 +59,7 @@ Information may be shared where necessary with competent authorities, or where r
 
 ### Technical mail transport
 
-Outbound mail may be sent through an authenticated SMTP transport account. The public contact identity remains `secretary@advisoryforum.in`.
+Website forms send mail via the authenticated domain mailbox SMTP host (`mail.advisoryforum.in`) as `secretary@advisoryforum.in`. Port and encryption are taken from the hosting control panel (Connect Devices). Optional third-party admin inboxes (for example Gmail) are not required for form delivery.
 
 ### External links
 

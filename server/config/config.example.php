@@ -1,29 +1,34 @@
 <?php
 
 /**
- * EXAMPLE configuration only — copy to config.php and fill secrets locally / on the server.
+ * EXAMPLE configuration only — copy to a private config file and fill secrets locally / on the server.
  *
  * Preferred production location (OUTSIDE the web document root), e.g.:
- *   /home/ACCOUNT/private/advisoryforum-config.php
+ *   /home/CPANEL_USERNAME/private/advisoryforum-config.php
  *
- * Then set AF_CONFIG_PATH in the environment, or edit Mailer.php bootstrap to require that path.
+ * Then set AF_CONFIG_PATH to that path (deploy wrappers already support this).
  *
- * NEVER commit config.php or a real Gmail App Password.
+ * NEVER commit a real mailbox password.
+ *
+ * SMTP host / username / From use the official domain mailbox.
+ * SMTP port and encryption: take the exact values from
+ *   cPanel → Email Accounts → secretary@advisoryforum.in → Connect Devices
+ * Do not guess port or encryption.
  */
 
 return [
-    // Gmail SMTP transport (not the public contact identity)
-    'smtp_host' => 'smtp.gmail.com',
-    'smtp_port' => 587,
-    'smtp_encryption' => 'tls',
-    'smtp_username' => 'secy.advisory@gmail.com',
-    'smtp_password' => 'CHANGE_ME', // Gmail App Password — never commit the real value
+    // Production website SMTP (domain mailbox — not Gmail)
+    'smtp_host' => 'mail.advisoryforum.in',
+    'smtp_port' => 0, // SET FROM CPANEL CONNECT DEVICES
+    'smtp_encryption' => 'SET_FROM_CPANEL', // typically 'tls' or 'ssl' — use Connect Devices values
+    'smtp_username' => 'secretary@advisoryforum.in',
+    'smtp_password' => 'CHANGE_ME', // mailbox password — never commit the real value
 
-    // Envelope From must match the authenticated SMTP account unless Send-As is verified
-    'from_email' => 'secy.advisory@gmail.com',
+    // Envelope From = authenticated domain mailbox
+    'from_email' => 'secretary@advisoryforum.in',
     'from_name' => 'Indian Advisory Forum',
 
-    // Public mailbox that receives submissions (displayed on the website)
+    // Desk recipient (same mailbox for v1)
     'recipient_email' => 'secretary@advisoryforum.in',
     'public_contact_email' => 'secretary@advisoryforum.in',
 

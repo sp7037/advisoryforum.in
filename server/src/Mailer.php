@@ -14,7 +14,23 @@ final class Mailer
     public function __construct(array $config)
     {
         $this->config = $config;
-        if (($config['smtp_password'] ?? '') === '' || ($config['smtp_password'] ?? '') === 'CHANGE_ME') {
+        $password = (string) ($config['smtp_password'] ?? '');
+        $port = (int) ($config['smtp_port'] ?? 0);
+        $enc = strtolower(trim((string) ($config['smtp_encryption'] ?? '')));
+        $host = trim((string) ($config['smtp_host'] ?? ''));
+        $user = trim((string) ($config['smtp_username'] ?? ''));
+        $from = trim((string) ($config['from_email'] ?? ''));
+
+        $incomplete = $password === ''
+            || $password === 'CHANGE_ME'
+            || $host === ''
+            || $user === ''
+            || $from === ''
+            || $port <= 0
+            || $enc === ''
+            || $enc === 'set_from_cpanel';
+
+        if ($incomplete) {
             Response::error('Mail service is not configured.', 503, 'config');
         }
     }
@@ -46,16 +62,19 @@ final class Mailer
     {
         $mail = new PHPMailer(true);
         $mail->isSMTP();
+        $mail->SMTPDebug = 0; // never enable debug in production (avoids credential leakage)
         $mail->Host = (string) $this->config['smtp_host'];
         $mail->Port = (int) $this->config['smtp_port'];
         $mail->SMTPAuth = true;
         $mail->Username = (string) $this->config['smtp_username'];
         $mail->Password = (string) $this->config['smtp_password'];
-        $enc = strtolower((string) ($this->config['smtp_encryption'] ?? 'tls'));
-        if ($enc === 'tls') {
+        $enc = strtolower(trim((string) ($this->config['smtp_encryption'] ?? '')));
+        if ($enc === 'tls' || $enc === 'starttls') {
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        } elseif ($enc === 'ssl') {
+        } elseif ($enc === 'ssl' || $enc === 'smtps') {
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+        } else {
+            Response::error('Mail service is not configured.', 503, 'config');
         }
         $mail->CharSet = 'UTF-8';
         $mail->setFrom(
