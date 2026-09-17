@@ -3,7 +3,7 @@
 This project has **two** deployable parts:
 
 1. **Static website** (VitePress build)
-2. **PHP form API** (PHPMailer → domain mailbox SMTP)
+2. **PHP form API** (PHPMailer → Gmail SMTP transport)
 
 Do **not** deploy from this workspace automatically. Do **not** change DNS from this guide.
 
@@ -106,7 +106,7 @@ If the host has no Composer, upload the prepared `vendor/` directory with the pr
 
 ## C. Private SMTP config (OUTSIDE web root)
 
-**Never** place real SMTP passwords in:
+**Never** place real SMTP passwords / Gmail App Passwords in:
 
 - Git
 - `public_html/`
@@ -127,24 +127,22 @@ Set:
 AF_CONFIG_PATH=/home/CPANEL_USERNAME/private/advisoryforum-config.php
 ```
 
-### Website SMTP (production)
+### Public identity vs website SMTP transport
 
-| Setting | Value |
+| Role | Value |
 | --- | --- |
-| SMTP host | `mail.advisoryforum.in` |
-| SMTP user | `secretary@advisoryforum.in` |
-| From | Indian Advisory Forum \<secretary@advisoryforum.in\> |
+| **Public / reply address** | `secretary@advisoryforum.in` |
+| **Website SMTP transport** | `secy.advisory@gmail.com` @ `smtp.gmail.com` |
+| From (forms) | Indian Advisory Forum \<secy.advisory@gmail.com\> |
 | To (desk) | `secretary@advisoryforum.in` |
 | Reply-To (desk mail) | visitor email |
 | Reply-To (acknowledgement) | `secretary@advisoryforum.in` |
-| SMTP port | **from cPanel Connect Devices** |
-| SMTP encryption | **from cPanel Connect Devices** (`tls` or `ssl`) |
+| Initial port | `587` (still configurable in private config) |
+| Initial encryption | `tls` (still configurable in private config) |
 
-Open: **cPanel → Email Accounts → secretary@advisoryforum.in → Connect Devices** and copy the exact outgoing server port and security/encryption values into private config. Do not guess.
+Do **not** display the Gmail address on the public website. Do **not** put the Gmail address in acknowledgement email bodies.
 
-### Gmail (optional admin only)
-
-Gmail (`secy.advisory@gmail.com` / Send-As) may remain an optional administrative reading interface. It is **not** the website form SMTP transport.
+After deliverability testing, a future migration to domain SMTP or Google Workspace may replace this transport without changing the public contact address.
 
 ---
 
@@ -152,7 +150,7 @@ Gmail (`secy.advisory@gmail.com` / Send-As) may remain an optional administrativ
 
 1. Start Apache (+ PHP) in XAMPP.
 2. From `server/`: `composer install --no-dev --optimize-autoloader`
-3. Copy `config.example.php` → `config.php`; set mailbox password, port, and encryption locally only.
+3. Copy `config.example.php` → `config.php`; set the Gmail App Password locally only.
 4. Confirm PHP endpoints, e.g. `http://127.0.0.1/advisoryforum.in/server/api/contact.php`
 5. From project root: `npm run dev` (VitePress on port 5173 proxies `/api` → XAMPP).
 
@@ -174,8 +172,8 @@ Then one controlled form submission using non-sensitive test data only.
 
 Confirm:
 
-- desk email received at `secretary@advisoryforum.in`
-- acknowledgement received at the test address
+- desk email received at `secretary@advisoryforum.in` (via routing as configured for that mailbox)
+- acknowledgement received at the test address (From Gmail transport; Reply-To public address)
 - reference ID shown on success
 
 ---

@@ -8,29 +8,28 @@
  *
  * Then set AF_CONFIG_PATH to that path (deploy wrappers already support this).
  *
- * NEVER commit a real mailbox password.
+ * NEVER commit a real Gmail App Password.
  *
- * SMTP host / username / From use the official domain mailbox.
- * SMTP port and encryption: take the exact values from
- *   cPanel → Email Accounts → secretary@advisoryforum.in → Connect Devices
- * Do not guess port or encryption.
+ * Public website contact identity remains secretary@advisoryforum.in.
+ * Gmail (secy.advisory@gmail.com) is SMTP transport only for form mail.
  */
 
 return [
-    // Production website SMTP (domain mailbox — not Gmail)
-    'smtp_host' => 'mail.advisoryforum.in',
-    'smtp_port' => 0, // SET FROM CPANEL CONNECT DEVICES
-    'smtp_encryption' => 'SET_FROM_CPANEL', // typically 'tls' or 'ssl' — use Connect Devices values
-    'smtp_username' => 'secretary@advisoryforum.in',
-    'smtp_password' => 'CHANGE_ME', // mailbox password — never commit the real value
+    // Website form SMTP transport (Gmail) — not the public contact identity
+    'smtp_host' => 'smtp.gmail.com',
+    'smtp_port' => 587,
+    'smtp_encryption' => 'tls', // configurable; initial production: tls
+    'smtp_username' => 'secy.advisory@gmail.com',
+    'smtp_password' => 'CHANGE_ME', // Gmail App Password — never commit the real value
 
-    // Envelope From = authenticated domain mailbox
-    'from_email' => 'secretary@advisoryforum.in',
+    // Envelope From must match the authenticated Gmail SMTP account
+    'from_email' => 'secy.advisory@gmail.com',
     'from_name' => 'Indian Advisory Forum',
 
-    // Desk recipient (same mailbox for v1)
+    // Desk recipient + public reply identity (website-facing)
     'recipient_email' => 'secretary@advisoryforum.in',
-    'public_contact_email' => 'secretary@advisoryforum.in',
+    'public_email' => 'secretary@advisoryforum.in',
+    'public_contact_email' => 'secretary@advisoryforum.in', // alias of public_email
 
     // Allowed browser origins for form POSTs
     'allowed_origins' => [

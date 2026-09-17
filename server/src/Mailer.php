@@ -116,7 +116,9 @@ final class Mailer
             $mail = $this->client();
             $mail->addAddress($toEmail, $toName);
             $mail->addReplyTo(
-                (string) ($this->config['public_contact_email'] ?? $this->config['recipient_email']),
+                (string) ($this->config['public_email']
+                    ?? $this->config['public_contact_email']
+                    ?? $this->config['recipient_email']),
                 'Indian Advisory Forum'
             );
             $mail->Subject = $subject;

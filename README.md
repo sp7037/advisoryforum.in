@@ -18,7 +18,8 @@ This Forum is an **independent voluntary public-interest initiative**. It is **n
 - Custom VitePress theme + CSS
 - Local search (built into VitePress)
 - Optional PHP 8 + PHPMailer form API (`server/`) for contact / public-interest submissions (email-only; no database)
-  - Production SMTP: `mail.advisoryforum.in` as `secretary@advisoryforum.in` (port/encryption from cPanel Connect Devices)
+  - Public / reply address: `secretary@advisoryforum.in`
+  - Website SMTP transport (initial): Gmail `secy.advisory@gmail.com` via `smtp.gmail.com` (App Password in private config only)
 - No paid frontend dependencies
 
 ## Requirements

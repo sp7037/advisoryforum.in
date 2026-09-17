@@ -2,28 +2,28 @@
 
 Static VitePress frontend posts to these endpoints. SMTP credentials never belong in the browser or in Git.
 
-## Production mail identity
+## Public identity vs SMTP transport
 
 | Role | Value |
 | --- | --- |
-| Public contact (website) | `secretary@advisoryforum.in` |
-| SMTP host | `mail.advisoryforum.in` |
-| SMTP username / From | `secretary@advisoryforum.in` |
+| **Public / reply address (website)** | `secretary@advisoryforum.in` |
+| **Website SMTP transport** | `secy.advisory@gmail.com` via `smtp.gmail.com` |
 | Desk recipient (To) | `secretary@advisoryforum.in` |
-| SMTP port / encryption | **From cPanel → Email Accounts → secretary@advisoryforum.in → Connect Devices** (do not guess) |
+| Initial SMTP port | `587` (configurable in private config) |
+| Initial SMTP encryption | `tls` (configurable in private config) |
+
+Gmail is used **only** for outbound transactional mail from the contact and public-interest forms. It must **not** replace the public website email.
+
+A future migration to domain SMTP (`mail.advisoryforum.in`) or Google Workspace may follow after deliverability testing.
 
 ### Envelope behaviour
 
 | Message | From | To | Reply-To |
 | --- | --- | --- | --- |
-| Desk (contact / concern) | Indian Advisory Forum \<secretary@advisoryforum.in\> | secretary@advisoryforum.in | visitor email |
-| Acknowledgement | Indian Advisory Forum \<secretary@advisoryforum.in\> | visitor email | secretary@advisoryforum.in |
+| Desk (contact / concern) | Indian Advisory Forum \<secy.advisory@gmail.com\> | secretary@advisoryforum.in | visitor email |
+| Acknowledgement | Indian Advisory Forum \<secy.advisory@gmail.com\> | visitor email | secretary@advisoryforum.in |
 
-Visitor email is never used as SMTP From.
-
-### Gmail (optional admin only)
-
-`secy.advisory@gmail.com` (or Gmail Send-As) may be used as a personal/admin inbox interface. It is **not** required by the website forms and is **not** the production SMTP transport.
+Visitor email is never used as SMTP From. Acknowledgement bodies must not include the Gmail address.
 
 ## Local setup (XAMPP)
 
@@ -39,10 +39,7 @@ composer install --no-dev --optimize-autoloader
 copy config\config.example.php config\config.php
 ```
 
-Edit `config.php`:
-
-- set `smtp_password` to the mailbox password (local only — never commit)
-- set `smtp_port` and `smtp_encryption` from cPanel **Connect Devices**
+Edit `config.php` and set `smtp_password` to the **Gmail App Password** (local only — never commit).
 
 3. Ensure Apache serves this folder, e.g.:
 
@@ -54,12 +51,12 @@ Edit `config.php`:
 
 1. Upload VitePress `docs/.vitepress/dist/` contents to `public_html/`.
 2. Place thin wrappers in `public_html/api/` (see `server/deploy/public_html_api/`).
-3. Upload `server/` runtime (`api/`, `src/`, `bootstrap.php`, `vendor/`, `storage/`) preferably **outside** `public_html`.
+3. Upload `server/` runtime preferably **outside** `public_html`.
 4. Place real config **outside** the document root, e.g.:
 
 `/home/CPANEL_USERNAME/private/advisoryforum-config.php`
 
-5. Set `AF_CONFIG_PATH` to that file (deploy wrappers support this).
+5. Set `AF_CONFIG_PATH` to that file.
 
 6. Ensure `storage/` is writable by PHP and not web-accessible.
 
@@ -69,7 +66,7 @@ Run `composer install --no-dev --optimize-autoloader` locally and upload the res
 
 ## Security notes
 
-- Never log or echo SMTP passwords.
+- Never log or echo the Gmail App Password.
 - PHPMailer SMTP debug remains off (`SMTPDebug = 0`).
 - Rate-limit files store hashed IP keys only, briefly.
 - Visitor IPs are not included in acknowledgement emails.

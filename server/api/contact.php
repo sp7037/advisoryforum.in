@@ -73,7 +73,7 @@ MESSAGE
 
 --------------------------------------------------
 Public contact identity: secretary@advisoryforum.in
-SMTP transport: domain mailbox (mail.advisoryforum.in — see private server config)
+SMTP transport: authenticated Gmail account (see private server config)
 --------------------------------------------------
 TXT;
 
