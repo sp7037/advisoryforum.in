@@ -1,0 +1,2 @@
+# Deny web access to rate-limit / temporary storage
+Deny from all

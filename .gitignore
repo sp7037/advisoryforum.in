@@ -1,0 +1,42 @@
+﻿# Dependencies
+node_modules/
+server/vendor/
+
+# Build output
+.vitepress/dist/
+docs/.vitepress/dist/
+.vitepress/cache/
+docs/.vitepress/cache/
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+server/storage/*.log
+server/storage/rate-limit/
+
+# Environment / secrets — NEVER commit real SMTP credentials
+.env
+.env.*
+!.env.example
+server/config/config.php
+**/config.local.php
+**/smtp.secret.php
+
+# OS / editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+.idea/
+.vscode/
+*.sublime-*
+
+# Temp
+*.tmp
+*.temp
+.cache/

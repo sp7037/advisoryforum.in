@@ -1,0 +1,31 @@
+# Example Apache configuration for this VitePress build
+# Copy to the web root as `.htaccess` only if needed on your cPanel/Apache host.
+#
+# This build outputs directory routes (e.g. /regulators/nursing/index.html).
+# Most Apache hosts already serve index.html via DirectoryIndex and need no rewrites.
+
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Optional: force HTTPS (enable only if SSL is already configured)
+  # RewriteCond %{HTTPS} !=on
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Optional: prefer non-www canonical host (enable only after DNS/SSL are ready)
+  # RewriteCond %{HTTP_HOST} ^www\.advisoryforum\.in$ [NC]
+  # RewriteRule ^ https://advisoryforum.in%{REQUEST_URI} [L,R=301]
+
+  # Serve existing files and directories as-is
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+</IfModule>
+
+# Basic security headers (safe defaults; adjust per host capabilities)
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>

@@ -1,0 +1,19 @@
+{
+  "name": "advisoryforum/server",
+  "description": "Minimal PHP mail API for Indian Advisory Forum contact and public-interest forms",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.0",
+    "phpmailer/phpmailer": "^6.9"
+  },
+  "autoload": {
+    "psr-4": {
+      "AdvisoryForum\\": "src/"
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}
