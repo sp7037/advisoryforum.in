@@ -79,16 +79,24 @@ final class Mailer
         $mail->CharSet = 'UTF-8';
         $mail->setFrom(
             (string) $this->config['from_email'],
-            (string) $this->config['from_name']
+            (string) ($this->config['from_name'] ?? 'Indian Advisory Forum')
         );
         return $mail;
     }
 
+    /**
+     * Internal desk notification.
+     * Reply-To remains the submitter email so staff can reply directly.
+     *
+     * @param string      $textBody Plain-text body (also used as AltBody when HTML is provided)
+     * @param string|null $htmlBody Optional institutional HTML body
+     */
     public function sendDeskNotice(
         string $subject,
-        string $body,
+        string $textBody,
         string $replyToEmail,
-        string $replyToName = ''
+        string $replyToName = '',
+        ?string $htmlBody = null
     ): void {
         try {
             $mail = $this->client();
@@ -97,8 +105,7 @@ final class Mailer
                 $mail->addReplyTo($replyToEmail, $replyToName);
             }
             $mail->Subject = $subject;
-            $mail->Body = $body;
-            $mail->isHTML(false);
+            $this->applyBodies($mail, $textBody, $htmlBody);
             $mail->send();
         } catch (MailException $e) {
             error_log('AdvisoryForum mail desk failure: ' . $e->getMessage());
@@ -106,11 +113,19 @@ final class Mailer
         }
     }
 
+    /**
+     * User acknowledgement.
+     * Reply-To remains the Forum public address (secretary@advisoryforum.in via config).
+     *
+     * @param string      $textBody Plain-text body (also used as AltBody when HTML is provided)
+     * @param string|null $htmlBody Optional institutional HTML body
+     */
     public function sendAcknowledgement(
         string $toEmail,
         string $toName,
         string $subject,
-        string $body
+        string $textBody,
+        ?string $htmlBody = null
     ): void {
         try {
             $mail = $this->client();
@@ -122,12 +137,54 @@ final class Mailer
                 'Indian Advisory Forum'
             );
             $mail->Subject = $subject;
-            $mail->Body = $body;
-            $mail->isHTML(false);
+            $this->applyBodies($mail, $textBody, $htmlBody);
             $mail->send();
         } catch (MailException $e) {
             // Desk mail already succeeded; do not fail the submission for ACK issues
             error_log('AdvisoryForum acknowledgement failure: ' . $e->getMessage());
         }
+    }
+
+    private function applyBodies(PHPMailer $mail, string $textBody, ?string $htmlBody): void
+    {
+        if ($htmlBody !== null && $htmlBody !== '') {
+            $prepared = $this->prepareHtmlBody($mail, $htmlBody);
+            $mail->isHTML(true);
+            $mail->Body = $prepared;
+            $mail->AltBody = $textBody;
+            return;
+        }
+
+        $mail->isHTML(false);
+        $mail->Body = $textBody;
+    }
+
+    /**
+     * Embed the Forum emblem via CID when the email-sized asset is available on disk;
+     * otherwise rewrite the CID reference to the production HTTPS logo URL.
+     */
+    private function prepareHtmlBody(PHPMailer $mail, string $htmlBody): string
+    {
+        $logoPath = EmailTemplate::resolveLogoPath(
+            isset($this->config['email_logo_path']) ? (string) $this->config['email_logo_path'] : null
+        );
+        $cidMarker = 'cid:' . EmailTemplate::LOGO_CID;
+
+        if ($logoPath !== null) {
+            try {
+                $mail->addEmbeddedImage(
+                    $logoPath,
+                    EmailTemplate::LOGO_CID,
+                    'advisory-forum-logo.png',
+                    PHPMailer::ENCODING_BASE64,
+                    'image/png'
+                );
+                return $htmlBody;
+            } catch (MailException $e) {
+                error_log('AdvisoryForum logo embed failure: ' . $e->getMessage());
+            }
+        }
+
+        return str_replace($cidMarker, EmailTemplate::LOGO_URL, $htmlBody);
     }
 }

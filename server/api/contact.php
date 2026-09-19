@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AdvisoryForum\EmailTemplate;
 use AdvisoryForum\FormSecurity;
 use AdvisoryForum\Mailer;
 use AdvisoryForum\Response;
@@ -49,61 +50,27 @@ $security->requireTrue($data['confirm_accuracy'] ?? false, 'Please confirm the a
 $reference = $security->makeReference();
 $received = gmdate('Y-m-d H:i:s') . ' UTC';
 
-$deskBody = <<<TXT
---------------------------------------------------
-INDIAN ADVISORY FORUM
-CONTACT ENQUIRY
---------------------------------------------------
+$submitterRows = [
+    ['label' => 'Name', 'value' => $fullName],
+    ['label' => 'Email', 'value' => $email],
+    ['label' => 'Mobile', 'value' => $mobile],
+    ['label' => 'Organisation', 'value' => $organisation],
+    ['label' => 'State', 'value' => $state],
+];
 
-Received: {$received}
-Reference ID: {$reference}
-
-ENQUIRY
-Type: {$enquiryType}
-
-SUBMITTER
-Name: {$fullName}
-Email: {$email}
-Mobile: {$mobile}
-Organisation / Institution: {$organisation}
-State: {$state}
-
-MESSAGE
-{$message}
-
---------------------------------------------------
-Public contact identity: secretary@advisoryforum.in
-SMTP transport: authenticated Gmail account (see private server config)
---------------------------------------------------
-TXT;
-
-$subject = '[ADVISORY FORUM - CONTACT] ' . $enquiryType . ' - ' . $fullName . ' [' . $reference . ']';
+$desk = EmailTemplate::contactDeskNotice(
+    $reference,
+    $received,
+    $enquiryType,
+    $submitterRows,
+    $message
+);
 
 $mailer = new Mailer($config);
-$mailer->sendDeskNotice($subject, $deskBody, $email, $fullName);
+$mailer->sendDeskNotice($desk['subject'], $desk['text'], $email, $fullName, $desk['html']);
 
-$ackName = $fullName !== '' ? $fullName : 'Colleague';
-$ackBody = <<<TXT
-Dear {$ackName},
-
-Thank you for contacting the Indian Advisory Forum for Legal & Institutional Compliance.
-
-Your submission has been received.
-
-Reference:
-{$reference}
-
-This acknowledgement confirms receipt only. It does not indicate that the information has been verified or that regulatory action will follow.
-
-Regards,
-
-Institutional Compliance & Public Interest Desk
-Indian Advisory Forum for Legal & Institutional Compliance
-secretary@advisoryforum.in
-https://advisoryforum.in
-TXT;
-
-$mailer->sendAcknowledgement($email, $fullName, 'Acknowledgement - Indian Advisory Forum', $ackBody);
+$ack = EmailTemplate::contactAcknowledgement($fullName, $reference, $enquiryType, $received);
+$mailer->sendAcknowledgement($email, $fullName, $ack['subject'], $ack['text'], $ack['html']);
 
 Response::success(
     ['reference' => $reference],

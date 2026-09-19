@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AdvisoryForum\EmailTemplate;
 use AdvisoryForum\FormSecurity;
 use AdvisoryForum\Mailer;
 use AdvisoryForum\Response;
@@ -119,88 +120,63 @@ $reference = $security->makeReference();
 $received = gmdate('Y-m-d H:i:s') . ' UTC';
 $submitterName = $name !== '' ? $name : 'Not provided';
 
-$deskBody = <<<TXT
---------------------------------------------------
-INDIAN ADVISORY FORUM
-PUBLIC INTEREST CONCERN
---------------------------------------------------
+$submitterRows = [
+    ['label' => 'Name', 'value' => $submitterName],
+    ['label' => 'Email', 'value' => $email],
+    ['label' => 'Mobile', 'value' => $mobile],
+    ['label' => 'Identity Handling', 'value' => $identity],
+];
 
-Received: {$received}
-Reference ID: {$reference}
+$institutionRows = [
+    ['label' => 'Name', 'value' => $institution],
+    ['label' => 'Type', 'value' => $institutionType],
+    ['label' => 'State', 'value' => $state],
+    ['label' => 'District', 'value' => $district],
+    ['label' => 'Programme', 'value' => $programme],
+];
 
-INSTITUTION
-Name: {$institution}
-Type: {$institutionType}
-State: {$state}
-District: {$district}
-Programme: {$programme}
+$supportingRows = [];
+if ($dates !== '') {
+    $supportingRows[] = ['label' => 'Relevant Dates', 'value' => $dates];
+}
+$supportingRows[] = ['label' => 'Already Contacted an Authority', 'value' => $contacted];
+if ($authorityContacted !== '') {
+    $supportingRows[] = ['label' => 'Authority Contacted', 'value' => $authorityContacted];
+}
+if ($referenceNumber !== '') {
+    $supportingRows[] = ['label' => 'Reference / Complaint Number', 'value' => $referenceNumber];
+}
+if ($communicationDate !== '') {
+    $supportingRows[] = ['label' => 'Date of Communication', 'value' => $communicationDate];
+}
+if ($evidenceClean !== []) {
+    $supportingRows[] = ['label' => 'Evidence Indicated', 'value' => $evidenceText];
+}
 
-REGULATORY CONTEXT
-Authority: {$regulator}
-Concern Category: {$nature}
-
-INFORMATION SUBMITTED
-{$details}
-
-RELEVANT DATES
-{$dates}
-
-SUBMITTER
-Name: {$submitterName}
-Email: {$email}
-Mobile: {$mobile}
-Identity Handling: {$identity}
-
-PRIOR COMMUNICATION
-Already contacted an authority: {$contacted}
-Authority Contacted: {$authorityContacted}
-Reference / Complaint Number: {$referenceNumber}
-Date of Communication: {$communicationDate}
-
-EVIDENCE INDICATED
-{$evidenceText}
-
-NOTE
-Document upload is not enabled on this form. Supporting material may be requested by email where appropriate.
-
---------------------------------------------------
-Public contact identity: secretary@advisoryforum.in
-This is information for independent review. It is not a verified finding or regulatory decision.
---------------------------------------------------
-TXT;
-
-$subject = '[PUBLIC INTEREST CONCERN] ' . $regulator . ' - ' . $institution . ' [' . $reference . ']';
+$desk = EmailTemplate::concernDeskNotice(
+    $reference,
+    $received,
+    $nature,
+    $regulator,
+    $institution,
+    $submitterRows,
+    $institutionRows,
+    $details,
+    $supportingRows
+);
 
 $mailer = new Mailer($config);
-$mailer->sendDeskNotice($subject, $deskBody, $email, $submitterName);
+$mailer->sendDeskNotice($desk['subject'], $desk['text'], $email, $submitterName, $desk['html']);
 
-$ackName = $name !== '' ? $name : 'Colleague';
-$ackBody = <<<TXT
-Dear {$ackName},
-
-Thank you for contacting the Indian Advisory Forum for Legal & Institutional Compliance.
-
-Your submission has been received.
-
-Reference:
-{$reference}
-
-This acknowledgement confirms receipt only. It does not indicate that the information has been verified or that regulatory action will follow.
-
-Regards,
-
-Institutional Compliance & Public Interest Desk
-Indian Advisory Forum for Legal & Institutional Compliance
-secretary@advisoryforum.in
-https://advisoryforum.in
-TXT;
-
-$mailer->sendAcknowledgement(
-    $email,
+$ack = EmailTemplate::concernAcknowledgement(
     $submitterName,
-    'Public Interest Information Received - ' . $reference,
-    $ackBody
+    $reference,
+    $nature,
+    $institution,
+    $state,
+    $received
 );
+$mailer->sendAcknowledgement($email, $submitterName, $ack['subject'], $ack['text'], $ack['html']);
 
 Response::success(
     ['reference' => $reference],

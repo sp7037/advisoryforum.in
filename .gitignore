@@ -18,6 +18,7 @@ pnpm-debug.log*
 server/storage/*.log
 server/storage/rate-limit/
 server/storage/security-log/
+server/storage/mail-preview/
 
 # Environment / secrets — NEVER commit real SMTP credentials
 .env

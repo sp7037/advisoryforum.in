@@ -25,6 +25,16 @@ A future migration to domain SMTP (`mail.advisoryforum.in`) or Google Workspace 
 
 Visitor email is never used as SMTP From. Acknowledgement bodies must not include the Gmail address.
 
+### HTML acknowledgements
+
+Contact and concern mail uses institutional HTML (table layout + inline CSS) with a plain-text `AltBody` fallback. Templates live in `src/EmailTemplate.php`. The Forum emblem is embedded via PHPMailer CID from `assets/advisory-forum-logo-email.png` when present; otherwise the production HTTPS logo URL is used.
+
+Local preview (no SMTP send):
+
+```bash
+php qa/email_template_preview.php
+```
+
 ## Local setup (XAMPP)
 
 1. From `server/`:
